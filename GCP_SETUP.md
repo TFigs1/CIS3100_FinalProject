@@ -87,7 +87,32 @@ gcloud.cmd artifacts docker images list $ImageBase --include-tags --project=$Pro
 
 Save the image tag for later deployment. Stop here while confirming the current credit balance and grading-period duration. The repository should now contain three images under the same revision tag. Do not add or upload `.env`, Google credentials, test data, or media files to any image.
 
-## Stage B2 - after reviewing credits and grading duration
+## Stage B2 — create the small Cloud SQL instance
+
+The user confirmed that a roughly one-week grading window and the available student credits allow a small database. Check that all three Stage B1 images are present before starting the recurring database compute cost. Use the Enterprise edition explicitly (PostgreSQL 16 otherwise defaults to Enterprise Plus). The initial configuration is a single-zone `db-f1-micro` instance with 10 GB SSD, no high availability, and a capped storage size. It is suitable for a small course demo, not a production availability target. Monitor memory, connections and storage; upgrade only if necessary.
+
+```powershell
+$SqlInstance = 'studiovault-db'
+$DbName = 'studiovault'
+gcloud.cmd artifacts docker images list $ImageBase --include-tags --project=$Project
+gcloud.cmd sql instances list --project=$Project
+```
+
+If the instance does not already exist and the app/worker/migrator images are present, create it:
+
+```powershell
+gcloud.cmd sql instances create $SqlInstance --project=$Project --region=$Region --database-version=POSTGRES_16 --edition=ENTERPRISE --tier=db-f1-micro --availability-type=ZONAL --storage-type=SSD --storage-size=10 --no-storage-auto-increase --assign-ip --deletion-protection
+if ($LASTEXITCODE -ne 0) { throw 'Cloud SQL creation failed; inspect the existing instance before retrying.' }
+gcloud.cmd sql databases create $DbName --instance=$SqlInstance --project=$Project
+if ($LASTEXITCODE -ne 0) { throw 'Database creation failed; inspect the instance before retrying.' }
+$ConnectionName = (gcloud.cmd sql instances describe $SqlInstance --project=$Project --format='value(connectionName)' | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or -not $ConnectionName) { throw 'Cloud SQL connection name unavailable' }
+gcloud.cmd sql instances describe $SqlInstance --project=$Project --format='yaml(name,region,state,databaseVersion,settings.edition,settings.tier,settings.dataDiskSizeGb,settings.availabilityType,settings.ipConfiguration.authorizedNetworks,settings.activationPolicy,connectionName)'
+```
+
+The public IP is for the authenticated Cloud SQL connector; do not add public authorized networks. The app and worker will connect through Cloud Run's `/cloudsql/<connectionName>` socket and scoped service identities. The database starts empty, intentionally preserving the local environment rather than copying private accounts/assets. Use the existing `postgres` administrator only for the migration job, not either runtime service. Set its password via `gcloud.cmd sql users set-password postgres --instance=$SqlInstance --project=$Project --prompt-for-password` and keep it in a password manager; do not share it in chat or Git. The next stage injects it securely through Secret Manager for the one-off migration.
+
+## Stage B3 — configure and deploy remaining services
 
 1. Verify the budget/reserve and actual remaining credit. A small single-zone PostgreSQL 16 Enterprise shared-core instance (initially `db-f1-micro`, 10 GiB storage, no HA) is the proposed demo configuration; confirm current regional pricing and quota before creation. The dedicated migration job initializes pgvector, both HNSW indexes, schema/migrations and restricted `studio_app` and `studio_worker` roles. Its separate service account and secret injection are required; the migration image itself has no passwords.
 2. Configure secrets (DB password and existing SMTP values) with Secret Manager and grant access only to the relevant service accounts. Do not include credentials in command history or image builds.
@@ -98,3 +123,26 @@ Save the image tag for later deployment. Stop here while confirming the current 
 7. Test upload, event, retrieval, owner isolation, duplicate delivery, bounded retries, previews, email and search end-to-end. Record screenshots and logs for the grading rubric, then implement the main-branch build/delivery pipeline.
 
 Do not use the previous Compute Engine VM as the substitute for the required Cloud Run deployment. Do not create the Cloud SQL instance until the actual cost and grading period have been reviewed.
+
+## Pause between development and grading
+
+Once deployed, keep Cloud Run in request-based billing, with minimum instances zero and bounded maximum instances. When the site is intentionally offline for a longer period, use manual scaling zero to disable the public app, wait for all accepted uploads and active worker requests to finish, then disable the worker and stop Cloud SQL. Do not pause with queued or processing jobs; Pub/Sub deliveries have a finite retention period and can otherwise repeatedly retry or expire. If you have outstanding jobs, finish or reconcile them first. Do not add traffic tags that would leave revisions active.
+
+```powershell
+# Only run once these services exist, and after confirming the queue is drained.
+gcloud.cmd run services update studiovault-app --scaling=0 --region=$Region --project=$Project
+# Confirm all already accepted work is complete before disabling the worker.
+gcloud.cmd run services update studiovault-worker --scaling=0 --region=$Region --project=$Project
+gcloud.cmd sql instances patch $SqlInstance --activation-policy=NEVER --project=$Project
+```
+
+On resuming, start the SQL instance first, wait until it is ready, then restore automatic scaling on the private worker and public app:
+
+```powershell
+gcloud.cmd sql instances patch $SqlInstance --activation-policy=ALWAYS --project=$Project
+gcloud.cmd sql instances describe $SqlInstance --project=$Project --format='value(state)'
+gcloud.cmd run services update studiovault-worker --scaling=auto --region=$Region --project=$Project
+gcloud.cmd run services update studiovault-app --scaling=auto --region=$Region --project=$Project
+```
+
+The service URLs, database contents, bucket objects, image tags, IAM and secret settings are retained. SQL compute charges stop while the database is stopped, but storage, allocated IP addresses, retained images, objects and secrets may still incur charges. Resume and test the public URL, login, upload, worker and search before submission, then leave the application online for the grading window. No pause or deletion should be scheduled during that period.
