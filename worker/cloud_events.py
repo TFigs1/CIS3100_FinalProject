@@ -28,7 +28,9 @@ def claim_decision(asset, generation):
     if status == 'failed':
         # A network error could have happened after GCS accepted an upload.
         # The authentic finalize notification is proof that the object exists.
-        uncertain = asset.get('object_generation') is None and asset.get('error_message') == 'Cloud storage upload could not be confirmed'
+        uncertain_upload = asset.get('object_generation') is None and asset.get('error_message') == 'Cloud storage upload could not be confirmed'
+        uncertain_retry = asset.get('object_generation') == generation and asset.get('error_message') == 'Retry notification could not be confirmed'
+        uncertain = uncertain_upload or uncertain_retry
         if not uncertain:
             return 'ignore'
     if status == 'processing' and asset.get('leased'):

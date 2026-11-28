@@ -1,0 +1,4 @@
+BEGIN;
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS object_generation TEXT;
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS processing_token UUID;
+COMMIT;

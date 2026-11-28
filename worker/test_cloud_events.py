@@ -45,6 +45,10 @@ class CloudEventTests(unittest.TestCase):
         self.assertEqual(claim_decision(row,'1001'),'claim')
         self.assertEqual(claim_decision({**row,'object_generation':'1001'},'1001'),'ignore')
         self.assertEqual(claim_decision({**row,'error_message':'Other failure'},'1001'),'ignore')
+        retry={'status':'failed','object_generation':'1001','attempts':0,'error_message':'Retry notification could not be confirmed'}
+        self.assertEqual(claim_decision(retry,'1001'),'claim')
+        self.assertEqual(claim_decision(retry,'1002'),'ignore')
+        self.assertEqual(claim_decision({**retry,'status':'ready'},'1001'),'ignore')
 
 
 if __name__ == '__main__':

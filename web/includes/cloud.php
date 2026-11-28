@@ -50,3 +50,25 @@ function cloudWorkerRequest(array $payload): array {
     $raw=@file_get_contents($service.'/embed',false,$ctx);
     return $raw!==false?(json_decode($raw,true)??[]):[];
 }
+
+/** Read metadata for the immutable original; no file bytes or AI calls. */
+function cloudOriginalInfo(string $id): ?array {
+    $url='https://storage.googleapis.com/storage/v1/b/'.rawurlencode(cloudBucket()).'/o/'.rawurlencode(cloudObjectName($id)).'?fields=generation,size';
+    $ctx=stream_context_create(['http'=>['header'=>'Authorization: Bearer '.cloudAccessToken()."\r\n",'timeout'=>15,'ignore_errors'=>true,'follow_location'=>0]]);
+    $raw=@file_get_contents($url,false,$ctx);$status=responseCode($http_response_header??[]);
+    if($status===404)return null;
+    if($raw===false||$status!==200)throw new RuntimeException('Cloud object metadata unavailable');
+    $info=json_decode($raw,true);$generation=$info['generation']??null;$size=$info['size']??null;
+    if(!is_string($generation)||!preg_match('/^[1-9][0-9]{0,19}$/D',$generation)||!is_string($size)||!ctype_digit($size))throw new RuntimeException('Invalid cloud object metadata');
+    return ['generation'=>$generation,'size'=>(int)$size];
+}
+
+function cloudPublishRetry(string $id,string $generation): void {
+    $project=getenv('GOOGLE_CLOUD_PROJECT')?:'';$topic=getenv('PUBSUB_TOPIC')?:'';
+    if(!preg_match('/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/D',$project)||!preg_match('/^[a-zA-Z][a-zA-Z0-9._~+%-]{2,254}$/D',$topic))throw new RuntimeException('Retry topic is not configured');
+    $url='https://pubsub.googleapis.com/v1/projects/'.rawurlencode($project).'/topics/'.rawurlencode($topic).':publish';
+    $payload=['messages'=>[['attributes'=>['eventType'=>'OBJECT_FINALIZE','bucketId'=>cloudBucket(),'objectId'=>cloudObjectName($id),'objectGeneration'=>$generation,'source'=>'studiovault-retry']]]];
+    $ctx=stream_context_create(['http'=>['method'=>'POST','header'=>'Authorization: Bearer '.cloudAccessToken()."\r\nContent-Type: application/json\r\n",'content'=>json_encode($payload),'timeout'=>15,'ignore_errors'=>true,'follow_location'=>0]]);
+    $raw=@file_get_contents($url,false,$ctx);$code=responseCode($http_response_header??[]);$result=$raw!==false?json_decode($raw,true):null;
+    if($code!==200||empty($result['messageIds']))throw new RuntimeException('Retry publish could not be confirmed');
+}

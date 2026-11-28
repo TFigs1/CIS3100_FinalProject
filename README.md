@@ -127,9 +127,15 @@ The same private worker exposes `/embed` for authenticated application search qu
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Secret-injected credentials | Secret-injected credentials |
 | `GCS_BUCKET` | Private bucket | Same private bucket |
 | `WORKER_URL` | Private Cloud Run `https://…run.app` service URL | Not needed |
-| `GOOGLE_CLOUD_PROJECT`, model/region settings | Not needed for app upload | Required for Vertex AI |
+| `GOOGLE_CLOUD_PROJECT` | Required for recovery publishing | Required for Vertex AI |
+| `PUBSUB_TOPIC` | Required for recovery publishing (topic name, not full path) | Not needed |
+| Model/region settings | Not needed | Required for Vertex AI |
 
-Offline regression tests: `python -m unittest -v test_cloud_events test_search_server test_worker` from `worker/` checks the notification parser, duplicate/lease/attempt decisions, reference limits, shared embedding dispatch and local processing. `docker compose exec -T app-processor php /app/public/includes/cloud_helper_test.php` checks the PHP object names and response handling without external calls. Rebuild the existing local stack and rerun the known working image/PDF/audio flows before enabling cloud mode. Real GCS/Pub/Sub integration, Cloud Run IAM, persistent sessions/throttling runtime verification, production SMTP and CI/CD still require work; no public deployment has been made. Cloud-mode manual retry/reconciliation for uploads interrupted before object finalization remains a follow-up item.
+Offline regression tests: `python -m unittest -v test_cloud_events test_search_server test_worker` from `worker/` checks the notification parser, duplicate/lease/attempt decisions, reference limits, shared embedding dispatch and local processing. `docker compose exec -T app-processor php /app/public/includes/cloud_helper_test.php` checks the PHP object names and response handling without external calls. Rebuild the existing local stack and rerun the known working image/PDF/audio flows before enabling cloud mode. Real GCS/Pub/Sub integration, Cloud Run IAM, production SMTP and CI/CD still require work; no public deployment has been made.
+
+### Cloud recovery
+
+Cloud-mode asset details offer an owner-scoped retry for failed assets and a cloud-upload check for queued assets after two minutes. Recovery verifies the immutable GCS object's size and generation before atomically requeuing the DB record and republishing its notification to the configured Pub/Sub topic. Missing objects are not sent to Vertex; the original must be uploaded again. The app identity needs only topic-level publisher rights in addition to its storage and worker-invocation permissions. A fresh claim token fences writes from stale worker attempts, including across manual retry resets. Uncertain publication is recoverable if the notification was actually delivered; successful assets are not eligible for recovery. Apply `db/migrations/003_cloud_retry.sql` before enabling the hosted cloud worker; existing local databases are not affected by this optional cloud path. Live cloud recovery tests remain pending.
 
 ### Shared sessions and persistent throttling
 
