@@ -1,0 +1,6 @@
+.env
+.env.*
+*.log
+*_backup.php
+dbtest.php
+mailtest.php

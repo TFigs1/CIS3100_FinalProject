@@ -1,0 +1,21 @@
+# Optional local development overlay. AI calls consume GCP credits.
+services:
+  app-processor:
+    environment:
+      AI_PROVIDER: vertex
+  ai-worker:
+    environment:
+      AI_PROVIDER: vertex
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:?Set Google Cloud project ID}
+      GOOGLE_CLOUD_LOCATION: ${GOOGLE_CLOUD_LOCATION:-global}
+      MULTIMODAL_REGION: ${MULTIMODAL_REGION:-us-central1}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
+      TEXT_EMBEDDING_MODEL: ${TEXT_EMBEDDING_MODEL:-gemini-embedding-001}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/vertex-adc.json
+    volumes:
+      - type: bind
+        source: ${VERTEX_ADC_FILE:?Set path to locally authenticated ADC file}
+        target: /run/secrets/vertex-adc.json
+        read_only: true
+        bind:
+          create_host_path: false

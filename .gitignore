@@ -1,0 +1,37 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+application_default_credentials.json
+*credentials*.json
+*service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local databases and media
+db_data/
+postgres-data/
+shared-uploads/
+shared-previews/
+uploads/
+previews/
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+
+# Runtime and development artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+*.log
+*.zip
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

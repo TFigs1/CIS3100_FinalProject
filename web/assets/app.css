@@ -1,0 +1,25 @@
+:root { --lab-blue: #28664b; --lab-ink: #23392f; --bs-primary:#28664b; --bs-primary-rgb:40,102,75; --bs-link-color:#28664b; --bs-link-hover-color:#183a2d; }
+body { min-height: 100vh; background: #f5f3ee; color: var(--lab-ink); }
+.auth-shell,.login-shell,.registration-shell { max-width: 1040px; } .wide-shell { max-width: 1400px; }
+.lab-card,.login-card,.registration-card { border-radius: 1.5rem; }
+.welcome-panel { background: radial-gradient(ellipse at top left, #497e60 0, transparent 65%), #183a2d; color: white; }
+.brand-mark { width: 44px; height: 44px; display: inline-grid; place-items: center; border: 1px solid #ffffff70; border-radius: .85rem; font-weight: 800; }
+.eyebrow { font-size: .75rem; font-weight: 700; letter-spacing: .14em; }
+.welcome-copy { color: #e0ece2; }
+.form-control { min-height: 48px; border-color: #c4cec4; }
+.form-control:focus,.form-select:focus { border-color: #6b9c79; box-shadow: 0 0 0 .2rem #28664b25; }
+.form-label { font-size: .875rem; font-weight: 600; }
+.btn-primary { --bs-btn-bg: var(--lab-blue); --bs-btn-border-color: var(--lab-blue); --bs-btn-hover-bg:#1c5037; --bs-btn-hover-border-color:#1c5037; --bs-btn-active-bg:#183a2d; --bs-btn-active-border-color:#183a2d; --bs-btn-focus-shadow-rgb:40,102,75; }
+.btn-outline-primary { --bs-btn-color:#28664b; --bs-btn-border-color:#28664b; --bs-btn-hover-bg:#28664b; --bs-btn-hover-border-color:#28664b; --bs-btn-active-bg:#183a2d; --bs-btn-active-border-color:#183a2d; --bs-btn-focus-shadow-rgb:40,102,75; }
+.step-number { width:30px;height:30px;flex:0 0 30px;display:inline-grid;place-items:center;border-radius:50%;background:#ffffff20;font-weight:700; }
+.password-toggle { min-width:74px; }
+.verification-note { background:#e8f0e8;border:1px solid #d1dfd1; }
+.btn { min-height: 44px; } a { text-underline-offset: .2em; }
+.code-input { font-size: 1.4rem; letter-spacing: .25em; font-family: monospace; }
+.setup-key { overflow-wrap: anywhere; font-size: 1.05rem; }
+#qrcode { display: inline-block; padding: 16px; background: white; max-width: 100%; }
+#qrcode img, #qrcode canvas { max-width: 100%; height: auto; }
+td { vertical-align: middle; } .table-actions { min-width: 220px; }
+.table-responsive > .table { min-width: 1100px; }
+.table-responsive caption { white-space: normal; }
+@media (max-width: 767.98px) { .lab-card,.login-card,.registration-card { border-radius: 1rem; } }
