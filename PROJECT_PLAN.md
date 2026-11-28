@@ -96,4 +96,6 @@ Advanced search: pgvector columns (768 and 1408 dimensions) and HNSW cosine inde
 
 ### Current blockers and constraints
 
+Stage A was confirmed by the user: APIs enabled, three runtime/push identities created, private `us-east1` bucket with public-access prevention and uniform access, Pub/Sub topic, scoped roles, and empty `us-east1` Docker registry. Migration image and SQL for separate app/worker PostgreSQL roles are now prepared. Next push revision-tagged app/worker/migrator images; review current credit/grading duration before provisioning Cloud SQL. The reported prior VM remains untouched.
+
 The user installed and authenticated the Google Cloud CLI via `gcloud.cmd`, enabled Vertex AI, and confirmed real image analysis and search. The student project is selected locally; review remaining credits and budget alert configuration before provisioning. The prior Compute Engine VM is stopped according to the user. Agent terminal access to Docker remains denied; the user rebuilds from normal PowerShell with the Vertex Compose overlay. Mailpit stays active until real SMTP is configured. No new hosting infrastructure has been provisioned. The final-project directory is currently untracked in the broader Git repository; review and commit only appropriate project files before CI/CD.
