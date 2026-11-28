@@ -28,8 +28,12 @@ def claim(conn):
 
 
 def run():
+    if os.environ.get('ENV_MODE') == 'gcp':
+        # Cloud Run owns startup, HTTP routing and IAM; the worker receives push requests.
+        port=os.environ.get('PORT','8080')
+        os.execvp('gunicorn',['gunicorn','--bind',f'0.0.0.0:{port}','--workers','1','--threads','2','--timeout','600','cloud_service:app'])
     if os.environ.get('ENV_MODE') != 'local':
-        raise RuntimeError('Cloud worker is not implemented in this milestone')
+        raise RuntimeError('Unknown worker mode')
     processor = None
     if os.environ.get('AI_PROVIDER') == 'vertex':
         from vertex import VertexProcessor

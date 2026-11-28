@@ -30,16 +30,16 @@ def save_jpeg(image, destination):
         background.close()
 
 
-def generate_preview(asset):
+def generate_preview(asset, upload_dir=None, preview_dir=None):
     mime = asset['mime_type']
     if mime not in PREVIEW_MIMES:
         return None
     result = {'kind': 'pdf' if mime == 'application/pdf' else 'image', 'available': False}
     try:
         asset_id = str(UUID(str(asset['id'])))
-        uploads = Path(os.environ['UPLOAD_DIR']).resolve()
+        uploads = Path(upload_dir or os.environ['UPLOAD_DIR']).resolve()
         source = (uploads / asset['object_key']).resolve()
-        previews = Path(os.environ['PREVIEW_DIR']).resolve()
+        previews = Path(preview_dir or os.environ['PREVIEW_DIR']).resolve()
         if source.parent != uploads or not source.is_file():
             return result
         destination = previews / (asset_id + '.jpg')

@@ -8,8 +8,8 @@ class FileVerificationError(ValueError):
     pass
 
 
-def process(asset, processor=None):
-    root = Path(os.environ['UPLOAD_DIR']).resolve()
+def process(asset, processor=None, upload_dir=None):
+    root = Path(upload_dir or os.environ['UPLOAD_DIR']).resolve()
     path = (root / asset['object_key']).resolve()
     if path.parent != root or not path.is_file():
         raise FileVerificationError('Asset file unavailable')

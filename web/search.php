@@ -1,6 +1,6 @@
 <?php
-require __DIR__.'/db.php';require __DIR__.'/includes/workspace.php';require __DIR__.'/includes/search_relevance.php';$viewer=currentUser();$owner=(int)$viewer['userid'];
-$enabled=getenv('AI_PROVIDER')==='vertex'&&getenv('ENV_MODE')==='local';$error='';$results=null;$related=[];$q='';$mode='text';$keyword=false;
+require __DIR__.'/db.php';require __DIR__.'/includes/workspace.php';require __DIR__.'/includes/search_relevance.php';require __DIR__.'/includes/cloud.php';$viewer=currentUser();$owner=(int)$viewer['userid'];
+$enabled=getenv('AI_PROVIDER')==='vertex'&&(getenv('ENV_MODE')==='local'||cloudMode());$error='';$results=null;$related=[];$q='';$mode='text';$keyword=false;
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $mode=field('mode');$q=field('q');
     if(!$enabled){$error='Vertex AI is not enabled.';}
@@ -19,8 +19,9 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         }
         elseif($q===''||strlen($q)>1000){$error='Enter search text of up to 1000 bytes.';}
         if(!$error){
-            $context=stream_context_create(['http'=>['method'=>'POST','header'=>"Content-Type: application/json\r\n",'content'=>json_encode($payload,JSON_INVALID_UTF8_SUBSTITUTE),'timeout'=>120,'ignore_errors'=>true,'follow_location'=>0]]);
-            $raw=@file_get_contents('http://ai-worker:8090/embed',false,$context);$body=$raw!==false?json_decode($raw,true):null;$v=$body['vector']??null;
+            if(cloudMode()){try{$body=cloudWorkerRequest($payload);}catch(Throwable $e){$body=[];}}
+            else{$context=stream_context_create(['http'=>['method'=>'POST','header'=>"Content-Type: application/json\r\n",'content'=>json_encode($payload,JSON_INVALID_UTF8_SUBSTITUTE),'timeout'=>120,'ignore_errors'=>true,'follow_location'=>0]]);$raw=@file_get_contents('http://ai-worker:8090/embed',false,$context);$body=$raw!==false?json_decode($raw,true):null;}
+            $v=$body['vector']??null;
             $dim=$mode==='text'?768:1408;
             if(!is_array($v)||count($v)!==$dim||count(array_filter($v,fn($n)=>(is_float($n)||is_int($n))&&is_finite((float)$n)))!==$dim){$error=in_array($body['error']??'',['Invalid image size','Invalid query size'],true)?'The reference image is too large or invalid. Choose a JPEG, PNG or WebP up to 20 MB.':'Embedding service unavailable. Please try again later.';}
             else{

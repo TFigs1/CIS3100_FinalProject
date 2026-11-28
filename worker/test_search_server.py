@@ -2,7 +2,7 @@ import base64
 import json
 import unittest
 
-from search_server import MAX_REFERENCE_BYTES, MAX_QUERY_BYTES, decode_reference_image
+from search_server import MAX_REFERENCE_BYTES, MAX_QUERY_BYTES, decode_reference_image, embed_query
 
 
 class ReferenceImageTests(unittest.TestCase):
@@ -30,6 +30,19 @@ class ReferenceImageTests(unittest.TestCase):
             with self.subTest(invalid=invalid):
                 with self.assertRaises(ValueError):
                     decode_reference_image(invalid)
+
+    def test_cloud_and_local_embedding_dispatch(self):
+        class FakeProcessor:
+            def text_embedding(self, text, query=False):
+                assert query and text=='vase'
+                return '[1,2]'
+            def multimodal_embedding(self, text=None, image=None):
+                assert text=='vase' or image==b'reference'
+                return '[3,4]'
+        self.assertEqual(embed_query({'mode':'text','text':'vase'},FakeProcessor),(200,{'vector':[1,2]}))
+        self.assertEqual(embed_query({'mode':'crossmodal','text':'vase'},FakeProcessor),(200,{'vector':[3,4]}))
+        self.assertEqual(embed_query({'mode':'image','image':base64.b64encode(b'reference').decode()},FakeProcessor),(200,{'vector':[3,4]}))
+        self.assertEqual(embed_query({'mode':'image','image':'bad!'},FakeProcessor)[0],400)
 
 
 if __name__ == '__main__':

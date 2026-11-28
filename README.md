@@ -111,6 +111,26 @@ Test one small JPEG, PDF and WAV/MP3 using non-sensitive media. Check the AI wor
 
 The overlay's internal embedding endpoint is not exposed to the host. Cloud Run integration will require separately authenticated service-to-service requests and a private worker; the local embedding server is not the production Pub/Sub implementation.
 
+## Cloud-native implementation (source prepared, deployment pending)
+
+The local stack continues to use `ENV_MODE=local`; it does not require Cloud Storage, Pub/Sub, Cloud SQL or Cloud Run. In `ENV_MODE=gcp`, the PHP app obtains short-lived access and ID tokens from the attached Cloud Run service identity. It stores originals with immutable object keys `uploads/<asset-id>` and uses authorized reads for downloads and previews. The public web app still checks the signed-in asset owner before serving any file. The private bucket must not allow public access.
+
+The cloud app commits the asset record before uploading the GCS object. A bucket `OBJECT_FINALIZE` notification filtered to `uploads/` activates the private worker through authenticated Pub/Sub push at `/pubsub`. The worker validates the event's bucket, object key and generation, locks and claims the matching record, downloads that exact generation into temporary space, invokes Vertex AI, writes its optional thumbnail under `previews/`, then persists the structured results and embeddings in PostgreSQL. Terminal duplicates and unrelated notification types are acknowledged without processing; an actively leased job is retried later; failed processing is bounded to three attempts. This is idempotent state handling, not a guarantee of exactly-once external model calls after a crash during processing.
+
+The same private worker exposes `/embed` for authenticated application search queries. The app-side Cloud Run identity token must have the worker service URL as its audience. Do not grant unauthenticated access to the worker. Pub/Sub push requires its own invoker identity; worker and app runtime identities need only their respective storage, database, Vertex and invocation permissions. Use Cloud SQL with the same PostgreSQL schema, including the `object_generation` column, and apply schema migrations before launching services. Do not point the cloud worker at the local database or existing local uploads without a migration.
+
+| Setting | App | Worker |
+|---|---|---|
+| `ENV_MODE=gcp` | Required | Required |
+| `AI_PROVIDER=vertex` | Required | Required |
+| `DB_HOST` | Cloud SQL Unix socket dir | Cloud SQL Unix socket dir |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Secret-injected credentials | Secret-injected credentials |
+| `GCS_BUCKET` | Private bucket | Same private bucket |
+| `WORKER_URL` | Private Cloud Run `https://…run.app` service URL | Not needed |
+| `GOOGLE_CLOUD_PROJECT`, model/region settings | Not needed for app upload | Required for Vertex AI |
+
+Offline regression tests: `python -m unittest -v test_cloud_events test_search_server test_worker` from `worker/` checks the notification parser, duplicate/lease/attempt decisions, reference limits, shared embedding dispatch and local processing. `docker compose exec -T app-processor php /app/public/includes/cloud_helper_test.php` checks the PHP object names and response handling without external calls. Rebuild the existing local stack and rerun the known working image/PDF/audio flows before enabling cloud mode. Real GCS/Pub/Sub integration, Cloud Run IAM, persistent sessions/throttling, production SMTP and CI/CD still require work and verification; no public deployment has been made. Cloud-mode manual retry/reconciliation for uploads interrupted before object finalization remains a follow-up item.
+
 ## Manual acceptance checks
 
 1. Confirm registration, email verification, password sign-in followed by TOTP, and logout. Try a normal user accessing Administration and confirm access is denied.

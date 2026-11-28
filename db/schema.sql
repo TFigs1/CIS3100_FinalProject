@@ -47,3 +47,5 @@ CREATE INDEX IF NOT EXISTS assets_owner_created ON assets(owner_id,created_at DE
 CREATE INDEX IF NOT EXISTS assets_queue ON assets(status,created_at);
 CREATE INDEX IF NOT EXISTS assets_text_hnsw ON assets USING hnsw (text_embedding vector_cosine_ops);
 CREATE INDEX IF NOT EXISTS assets_multimodal_hnsw ON assets USING hnsw (multimodal_embedding vector_cosine_ops);
+-- Used by the cloud worker to bind duplicate notifications to the original object.
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS object_generation TEXT;

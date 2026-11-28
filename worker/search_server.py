@@ -18,6 +18,28 @@ def decode_reference_image(encoded):
     return data
 
 
+def embed_query(query, processor_factory):
+    """Validate and embed a query for both local and authenticated Cloud Run routes."""
+    if not isinstance(query, dict):
+        return 400, {'error': 'Invalid query'}
+    mode, text = query.get('mode'), query.get('text', '')
+    if not isinstance(text, str) or len(text) > 1000:
+        return 400, {'error': 'Invalid query text'}
+    if mode == 'text' and text.strip():
+        vector = processor_factory().text_embedding(text, query=True)
+    elif mode == 'crossmodal' and text.strip():
+        vector = processor_factory().multimodal_embedding(text=text)
+    elif mode == 'image' and isinstance(query.get('image'), str):
+        try:
+            data = decode_reference_image(query['image'])
+        except ValueError:
+            return 400, {'error': 'Invalid image size'}
+        vector = processor_factory().multimodal_embedding(image=data)
+    else:
+        return 400, {'error': 'Invalid query'}
+    return 200, {'vector': json.loads(vector)}
+
+
 def start_search_server():
     from vertex import VertexProcessor
 
@@ -41,23 +63,8 @@ def start_search_server():
                 if not 0 < length <= MAX_QUERY_BYTES:
                     return self.send_json(400, {'error': 'Invalid query size'})
                 query = json.loads(self.rfile.read(length))
-                mode = query.get('mode')
-                text = query.get('text', '')
-                if not isinstance(text, str) or len(text) > 1000:
-                    return self.send_json(400, {'error': 'Invalid query text'})
-                if mode == 'text' and text.strip():
-                    vector = VertexProcessor().text_embedding(text, query=True)
-                elif mode == 'crossmodal' and text.strip():
-                    vector = VertexProcessor().multimodal_embedding(text=text)
-                elif mode == 'image' and isinstance(query.get('image'), str):
-                    try:
-                        data = decode_reference_image(query['image'])
-                    except ValueError:
-                        return self.send_json(400, {'error': 'Invalid image size'})
-                    vector = VertexProcessor().multimodal_embedding(image=data)
-                else:
-                    return self.send_json(400, {'error': 'Invalid query'})
-                self.send_json(200, {'vector': json.loads(vector)})
+                status, result = embed_query(query, VertexProcessor)
+                self.send_json(status, result)
             except Exception as exc:
                 print(f'Query embedding failed ({type(exc).__name__})', flush=True)
                 self.send_json(503, {'error': 'Embedding service unavailable'})
