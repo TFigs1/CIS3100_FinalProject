@@ -1,6 +1,6 @@
 # StudioVault Google Cloud provisioning
 
-This staged setup keeps the local application working and delays continuously billed database resources until deployment. Do not run commands against a different project, delete prior lab resources, or place credential values in Git. Review the student credit balance and alerts first. The following commands use `gcloud.cmd` in the authenticated PowerShell terminal. The chosen deployment region is `us-central1` (one region for Cloud Run, Cloud SQL, Storage and Artifact Registry); the Gemini endpoint can remain `global`.
+This staged setup keeps the local application working and delays continuously billed database resources until deployment. Do not run commands against a different project, delete prior lab resources, or place credential values in Git. Review the student credit balance and alerts first. The following commands use `gcloud.cmd` in the authenticated PowerShell terminal. The deployment region is `us-east1` (South Carolina), closer to the project's East Coast audience. Keep Cloud Run, Cloud SQL, Storage and Artifact Registry in that region. Gemini remains on `global` and the existing working multimodal embedding endpoint remains `us-central1` until an alternative endpoint has been explicitly verified; model endpoints are independent of resource placement.
 
 ## Stage A — base resources and IAM
 
@@ -11,7 +11,7 @@ $Project = $env:GOOGLE_CLOUD_PROJECT
 if (-not $Project) { $Project = Read-Host 'Google Cloud project ID' }
 $ProjectNumber = (gcloud.cmd projects describe $Project --format='value(projectNumber)' | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $ProjectNumber -notmatch '^\d+$') { throw 'Project check failed' }
-$Region = 'us-central1'
+$Region = 'us-east1'
 $Bucket = "$Project-studiovault-$ProjectNumber"
 $Topic = 'studiovault-uploads'
 $Registry = 'studiovault'
