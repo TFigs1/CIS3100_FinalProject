@@ -5,6 +5,7 @@ function finish(string $message,bool $ok=false,?string $id=null): never {
     $_SESSION['studio_message']=$message; redirect('assets.php');
 }
 if($_SERVER['REQUEST_METHOD']!=='POST'||!validCsrf()){finish('Invalid upload request.');}
+if(!rateAllowed('upload',20,60)){finish('Too many uploads. Please wait a minute before trying again.');}
 if(getenv('ENV_MODE')!=='local'&&!cloudMode()){finish('Storage mode is not configured.');}
 $file=$_FILES['asset']??null;
 if(!$file||$file['error']!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name'])){finish('Upload failed. Choose a file up to 20 MB.');}

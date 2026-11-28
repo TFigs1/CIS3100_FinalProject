@@ -20,6 +20,7 @@ function totpCheck(string $secret, string $code): bool {
     global $ga;
     $_SESSION['2fa_attempts'] = ($_SESSION['2fa_attempts'] ?? 0) + 1;
     return hash_equals($_SESSION['totp_csrf'], field('csrf'))
+        && rateAllowed('totp',10,600)
         && preg_match('/^[0-9]{6}$/D', $code) && $ga->verifyCode($secret, $code, 1);
 }
 function totpComplete(): void {

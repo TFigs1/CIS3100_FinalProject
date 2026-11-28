@@ -21,6 +21,8 @@ services:
     environment:
       ENV_MODE: local
       AI_PROVIDER: metadata
+      SESSION_BACKEND: ${SESSION_BACKEND:-file}
+      RATE_LIMIT_BACKEND: ${RATE_LIMIT_BACKEND:-session}
       DB_HOST: database
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}

@@ -4,16 +4,14 @@ if (PHP_SAPI !== 'cli') {
     header('Referrer-Policy: no-referrer');
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
+    if(getenv('ENV_MODE')==='gcp')header('Strict-Transport-Security: max-age=31536000');
 }
-if (session_status() === PHP_SESSION_NONE) {
-    ini_set('session.use_strict_mode', '1');
-    session_set_cookie_params(['httponly' => true, 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off', 'samesite' => 'Lax', 'path' => '/']);
-    session_start();
-}
+require_once __DIR__.'/session_store.php';
+require_once __DIR__.'/rate_limit.php';
 function field(string $key): string { return is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : ''; }
 if (PHP_SAPI !== 'cli') {
     set_exception_handler(function (Throwable $error): void {
-        error_log((string)$error);
+        error_log('StudioVault request error ('.get_class($error).')');
         http_response_code(503);
         require_once __DIR__ . '/view.php';
         pageStart('Temporarily unavailable', 'PLEASE TRY AGAIN', 'We could not complete your request', 'Please try again in a few minutes.');
@@ -27,6 +25,10 @@ function validCsrf(): bool { return hash_equals(csrfToken(), field('csrf')); }
 function csrfInput(): void { echo '<input type="hidden" name="csrf" value="' . escape(csrfToken()) . '">'; }
 function redirect(string $path): void { header('Location: ' . $path, true, 303); exit; }
 function rateAllowed(string $action, int $limit, int $seconds): bool {
+    if(getenv('ENV_MODE')==='gcp'||getenv('RATE_LIMIT_BACKEND')==='database'){
+        global $pdo;
+        return persistentRateAllowed($pdo,$action,$limit,$seconds);
+    }
     $now = time();
     $attempts = array_filter($_SESSION['rate'][$action] ?? [], fn($t) => $t > $now - $seconds);
     if (count($attempts) >= $limit) { return false; }

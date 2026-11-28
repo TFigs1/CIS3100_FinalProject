@@ -129,7 +129,23 @@ The same private worker exposes `/embed` for authenticated application search qu
 | `WORKER_URL` | Private Cloud Run `https://…run.app` service URL | Not needed |
 | `GOOGLE_CLOUD_PROJECT`, model/region settings | Not needed for app upload | Required for Vertex AI |
 
-Offline regression tests: `python -m unittest -v test_cloud_events test_search_server test_worker` from `worker/` checks the notification parser, duplicate/lease/attempt decisions, reference limits, shared embedding dispatch and local processing. `docker compose exec -T app-processor php /app/public/includes/cloud_helper_test.php` checks the PHP object names and response handling without external calls. Rebuild the existing local stack and rerun the known working image/PDF/audio flows before enabling cloud mode. Real GCS/Pub/Sub integration, Cloud Run IAM, persistent sessions/throttling, production SMTP and CI/CD still require work and verification; no public deployment has been made. Cloud-mode manual retry/reconciliation for uploads interrupted before object finalization remains a follow-up item.
+Offline regression tests: `python -m unittest -v test_cloud_events test_search_server test_worker` from `worker/` checks the notification parser, duplicate/lease/attempt decisions, reference limits, shared embedding dispatch and local processing. `docker compose exec -T app-processor php /app/public/includes/cloud_helper_test.php` checks the PHP object names and response handling without external calls. Rebuild the existing local stack and rerun the known working image/PDF/audio flows before enabling cloud mode. Real GCS/Pub/Sub integration, Cloud Run IAM, persistent sessions/throttling runtime verification, production SMTP and CI/CD still require work; no public deployment has been made. Cloud-mode manual retry/reconciliation for uploads interrupted before object finalization remains a follow-up item.
+
+### Shared sessions and persistent throttling
+
+Cloud mode automatically enables PostgreSQL-backed PHP sessions and request throttling. Sessions store a hashed session ID and an encoded server-side payload (not encryption), use an advisory lock to serialize writes from different replicas, expire after 30 minutes of inactivity, and retain the existing strict-mode ID rotation and auth-version checks. Cloud cookies are `Secure`, `HttpOnly` and `SameSite=Lax`, even when HTTPS terminates before Nginx. HSTS is emitted in GCP mode. Rate-limit counters use atomic database upserts and survive container recreation, with account/email scopes and conservative peer limits. The app does not trust arbitrary forwarded-IP headers; Cloud Run may share a proxy peer, so peer caps may affect multiple anonymous users. Keep the database private. Use small Cloud Run max-concurrency/instance settings to avoid exhausting Cloud SQL connections; the app opens a separate DB connection for the session store.
+
+To test these features without creating cloud resources, apply the **additive** migration to the running local database (it creates the new tables, and adds the object-generation column if missing):
+
+```powershell
+Get-Content -Raw .\db\migrations\002_cloud_auth.sql | docker compose -f compose.yaml -f compose.vertex.yaml exec -T database sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+$env:SESSION_BACKEND = 'database'
+$env:RATE_LIMIT_BACKEND = 'database'
+docker compose -f compose.yaml -f compose.vertex.yaml up -d --build app-processor
+docker compose -f compose.yaml -f compose.vertex.yaml exec -T app-processor php /app/public/includes/cloud_auth_test.php
+```
+
+Sign in again after changing session backend. Recreate the app with `docker compose -f compose.yaml -f compose.vertex.yaml up -d --force-recreate app-processor`, then verify the same authenticated browser session remains active. Check logout, password recovery, TOTP login and admin permissions. The PHP test uses only random test session/rate keys and removes them; does not call Vertex or send email. To revert the local test flags, set `SESSION_BACKEND=file`, `RATE_LIMIT_BACKEND=session` and recreate the app; no data reset is needed. For fresh databases the main schema already contains these tables.
 
 ## Manual acceptance checks
 

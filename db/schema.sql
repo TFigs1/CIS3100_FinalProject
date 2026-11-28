@@ -49,3 +49,17 @@ CREATE INDEX IF NOT EXISTS assets_text_hnsw ON assets USING hnsw (text_embedding
 CREATE INDEX IF NOT EXISTS assets_multimodal_hnsw ON assets USING hnsw (multimodal_embedding vector_cosine_ops);
 -- Used by the cloud worker to bind duplicate notifications to the original object.
 ALTER TABLE assets ADD COLUMN IF NOT EXISTS object_generation TEXT;
+
+-- Shared sessions and throttling for stateless Cloud Run instances.
+CREATE TABLE IF NOT EXISTS studio_sessions (
+    session_key CHAR(64) PRIMARY KEY,
+    session_data TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS studio_sessions_expiry ON studio_sessions(expires_at);
+CREATE TABLE IF NOT EXISTS studio_rate_limits (
+    scope_key CHAR(64) PRIMARY KEY,
+    hits INTEGER NOT NULL CHECK (hits >= 1),
+    expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS studio_rate_limits_expiry ON studio_rate_limits(expires_at);
