@@ -2,6 +2,8 @@ import hashlib
 import os
 import tempfile
 import unittest
+import wave
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -36,6 +38,30 @@ class WorkerTest(unittest.TestCase):
             Path(tmp,'asset-id').write_bytes(b'123')
             with self.assertRaises(ValueError):
                 process({'object_key':'asset-id','size_bytes':1,'mime_type':'application/pdf'})
+
+    def test_audio_duration_without_ai(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'UPLOAD_DIR':tmp}):
+            path = Path(tmp,'audio-id')
+            with wave.open(str(path),'wb') as audio:
+                audio.setnchannels(1); audio.setsampwidth(2); audio.setframerate(8000)
+                audio.writeframes(b'\x00\x00' * 16000)
+            result, text, mm = process({'object_key':'audio-id','size_bytes':path.stat().st_size,'mime_type':'audio/wav'})
+            self.assertAlmostEqual(result['duration_seconds'], 2.0)
+            self.assertIsNone(text); self.assertIsNone(mm)
+
+    def test_unreadable_audio_duration_is_optional(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'UPLOAD_DIR':tmp}):
+            path = Path(tmp,'audio-id');path.write_bytes(b'unknown audio metadata')
+            result, _, _ = process({'object_key':'audio-id','size_bytes':path.stat().st_size,'mime_type':'audio/mpeg'})
+            self.assertNotIn('duration_seconds', result)
+
+    def test_general_audio_parser_duration(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'UPLOAD_DIR':tmp}):
+            path = Path(tmp,'audio-id');path.write_bytes(b'synthetic audio fixture')
+            parser = SimpleNamespace(File=lambda _: SimpleNamespace(info=SimpleNamespace(length=12.345)))
+            with patch.dict('sys.modules', {'mutagen':parser}):
+                result, _, _ = process({'object_key':'audio-id','size_bytes':path.stat().st_size,'mime_type':'audio/mpeg'})
+            self.assertEqual(result['duration_seconds'], 12.345)
 
 
 if __name__=='__main__':

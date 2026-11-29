@@ -23,8 +23,14 @@
         const position = scroll?.scrollLeft || 0;
         const focusedScroll = scroll === document.activeElement;
         const focusedResults = old.id === 'processing-results' && old === document.activeElement;
+        const focusedCard = old.contains(document.activeElement) && document.activeElement.matches('.gallery-card')
+          ? document.activeElement.getAttribute('href') : null;
         old.replaceWith(replacement);
         if (focusedResults) replacement.focus({preventScroll:true});
+        if (focusedCard) {
+          const nextCard = [...replacement.querySelectorAll('.gallery-card')].find(el => el.getAttribute('href') === focusedCard);
+          nextCard?.focus({preventScroll:true});
+        }
         const newScroll = replacement.querySelector('.asset-table-scroll');
         if (newScroll) {
           newScroll.scrollLeft = position;
