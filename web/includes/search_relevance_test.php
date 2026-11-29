@@ -12,3 +12,23 @@ check(count($matches)===2&&count($related)===3,'descriptive text separates near-
 check(!$matches&&count($related)===1,'weak candidates are not promoted to best matches');
 check(isKeywordQuery('text','vases')&&!isKeywordQuery('text','red glass vase')&&!isKeywordQuery('crossmodal','vase'),'keyword rule only applies to single-term semantic text searches');
 [$matches,$related]=partitionSearchResults([],true,'text');check(!$matches&&!$related,'empty library handled');
+$mixed=[
+    ['id'=>'audio-test','mime_type'=>'audio/mpeg','similarity'=>0.462,'direct_match'=>false],
+    ['id'=>'goblets-pdf','mime_type'=>'application/pdf','similarity'=>0.450,'direct_match'=>'f'],
+    ['id'=>'glass-image','mime_type'=>'image/jpeg','similarity'=>0.310,'direct_match'=>false],
+    ['id'=>'unrelated-image','mime_type'=>'image/png','similarity'=>0.170,'direct_match'=>false]
+];
+[$matches,$related]=partitionSearchResults($mixed,false,'crossmodal');
+check(array_column($matches,'id')===['glass-image'],'higher text-derived audio similarity does not suppress a relevant image');
+check(array_column($related,'id')===['unrelated-image','audio-test','goblets-pdf'],'weak or unsupported matches remain accessible as broader candidates');
+$mixed[1]['direct_match']='t';
+[$matches,$related]=partitionSearchResults($mixed,false,'crossmodal');
+check(array_column($matches,'id')===['glass-image','goblets-pdf'],'a directly matching document is still returned alongside images');
+$mixed[0]['direct_match']=true;
+[$matches,$related]=partitionSearchResults([$mixed[0]],false,'crossmodal');
+check(array_column($matches,'id')===['audio-test']&&!$related,'audio with a direct text match remains searchable');
+$mixed[0]['direct_match']=false;
+[$matches,$related]=partitionSearchResults([$mixed[0]],false,'crossmodal');
+check(!$matches&&count($related)===1,'unrelated audio alone is not a best match');
+[$matches,$related]=partitionSearchResults([['id'=>'same-image','mime_type'=>'image/jpeg','similarity'=>0.99],['id'=>'other-image','mime_type'=>'image/png','similarity'=>0.30]],false,'image');
+check(array_column($matches,'id')===['same-image']&&count($related)===1,'image similarity ranking is unchanged');
