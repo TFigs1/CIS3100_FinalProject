@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="StudioVault, a vault for creative work">
+  <rect width="64" height="64" rx="14" fill="#416b55"/>
+  <rect x="8" y="9" width="47" height="47" rx="8" fill="#f5f3ee"/>
+  <rect x="13" y="14" width="34" height="37" rx="4" fill="#183a2d"/>
+  <!-- A framed artwork and a studio vase inside the vault. -->
+  <rect x="17" y="19" width="17" height="14" rx="2" fill="#bdd2c1"/>
+  <circle cx="29" cy="23" r="2" fill="#f5f3ee"/>
+  <path d="m19 30 4-5 4 4 3-3 2 4z" fill="#28664b"/>
+  <path d="M27 36h7v3c0 2 5 3 5 7 0 3-3 4-8.5 4S22 49 22 46c0-4 5-5 5-7z" fill="#d9b879"/>
+  <path d="M17 51h27" stroke="#bdd2c1" stroke-width="2" stroke-linecap="round"/>
+  <!-- Open vault door with a rounded combination dial. -->
+  <path d="m44 15 12-4v43l-12-5z" fill="#bdd2c1" stroke="#f5f3ee" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="50" cy="32" r="4.1" fill="#28664b"/>
+  <path d="M50 29v6m-3-3h6" stroke="#f5f3ee" stroke-width="1.5" stroke-linecap="round"/>
+</svg>
