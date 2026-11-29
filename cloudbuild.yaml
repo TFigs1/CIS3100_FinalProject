@@ -55,15 +55,33 @@ steps:
     entrypoint: gcloud
     args: ['run', 'services', 'update', '${_APP_SERVICE}', '--image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REGISTRY}/app:$SHORT_SHA', '--region=${_REGION}', '--project=$PROJECT_ID', '--quiet']
 
-  - id: smoke-test-app
+  - id: resolve-app-url
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
     entrypoint: bash
     args:
       - -ec
       - |
-        url=$$(gcloud run services describe '${_APP_SERVICE}' --region='${_REGION}' --project='$PROJECT_ID' --format='value(status.url)')
-        python3 -c 'import sys, urllib.request; body = urllib.request.urlopen(sys.argv[1], timeout=60).read(); sys.exit(0 if body.strip() == b"ok" else "Unexpected health response")' "$$url/health"
-        echo 'StudioVault web health check passed.'
+        gcloud run services describe '${_APP_SERVICE}' --region='${_REGION}' --project='$PROJECT_ID' --format='value(status.url)' > /workspace/.studiovault-health-url
+        test -s /workspace/.studiovault-health-url
+
+  # The Cloud SDK image includes gcloud, not necessarily a standalone Python CLI.
+  # Cloud Build shares /workspace between steps; the URL is not a credential.
+  - id: smoke-test-app
+    name: python:3.12-slim
+    entrypoint: python
+    args:
+      - -c
+      - |
+        import sys
+        import urllib.request
+        from pathlib import Path
+        url = Path('/workspace/.studiovault-health-url').read_text().strip().rstrip('/')
+        if not url.startswith('https://'):
+            sys.exit('Cloud Run service URL unavailable')
+        with urllib.request.urlopen(url + '/health', timeout=60) as response:
+            if response.status != 200 or response.read().strip() != b'ok':
+                sys.exit('Unexpected health response')
+        print('StudioVault web health check passed.')
 
 options:
   logging: CLOUD_LOGGING_ONLY
