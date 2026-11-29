@@ -1,0 +1,70 @@
+# Main-branch release pipeline. Configure a dedicated user-managed service
+# account on the trigger; this file deliberately contains no credentials.
+substitutions:
+  _REGION: us-east1
+  _REGISTRY: studiovault
+  _APP_SERVICE: studiovault-app
+  _WORKER_SERVICE: studiovault-worker
+
+steps:
+  - id: build-app
+    name: gcr.io/cloud-builders/docker
+    args: ['build', '-t', '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REGISTRY}/app:$SHORT_SHA', './web']
+
+  - id: build-worker
+    name: gcr.io/cloud-builders/docker
+    args: ['build', '-t', '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REGISTRY}/worker:$SHORT_SHA', './worker']
+
+  - id: test-app
+    name: gcr.io/cloud-builders/docker
+    args:
+      - run
+      - --rm
+      - --entrypoint
+      - sh
+      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REGISTRY}/app:$SHORT_SHA'
+      - -ec
+      - |
+        find /app/public -name '*.php' -print0 | xargs -0 -n1 php -l
+        php /app/public/includes/search_relevance_test.php
+        php /app/public/includes/cloud_helper_test.php
+
+  - id: test-worker
+    name: gcr.io/cloud-builders/docker
+    args: ['run', '--rm', '--entrypoint', 'python', '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REGISTRY}/worker:$SHORT_SHA', '-m', 'unittest', '-v', 'test_worker', 'test_previews', 'test_cloud_events', 'test_search_server']
+
+  # Only publish and deploy if every offline test above succeeds. The test
+  # containers receive no SMTP, database, GCP, or Vertex AI credentials.
+  - id: push-app
+    name: gcr.io/cloud-builders/docker
+    args: ['push', '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REGISTRY}/app:$SHORT_SHA']
+
+  - id: push-worker
+    name: gcr.io/cloud-builders/docker
+    args: ['push', '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REGISTRY}/worker:$SHORT_SHA']
+
+  # Update existing services, preserving their runtime identities, secrets,
+  # public/private IAM, Cloud SQL connection and scaling configuration.
+  - id: deploy-worker
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args: ['run', 'services', 'update', '${_WORKER_SERVICE}', '--image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REGISTRY}/worker:$SHORT_SHA', '--region=${_REGION}', '--project=$PROJECT_ID', '--quiet']
+
+  - id: deploy-app
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args: ['run', 'services', 'update', '${_APP_SERVICE}', '--image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REGISTRY}/app:$SHORT_SHA', '--region=${_REGION}', '--project=$PROJECT_ID', '--quiet']
+
+  - id: smoke-test-app
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -ec
+      - |
+        url=$$(gcloud run services describe '${_APP_SERVICE}' --region='${_REGION}' --project='$PROJECT_ID' --format='value(status.url)')
+        python3 -c 'import sys, urllib.request; body = urllib.request.urlopen(sys.argv[1], timeout=60).read(); sys.exit(0 if body.strip() == b"ok" else "Unexpected health response")' "$$url/health"
+        echo 'StudioVault web health check passed.'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1200s

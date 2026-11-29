@@ -115,7 +115,9 @@ Test one small JPEG, PDF and WAV/MP3 using non-sensitive media. Check the AI wor
 
 The overlay's internal embedding endpoint is not exposed to the host. Cloud Run integration will require separately authenticated service-to-service requests and a private worker; the local embedding server is not the production Pub/Sub implementation.
 
-## Cloud-native implementation (source prepared, deployment pending)
+## Cloud-native implementation
+
+The hosted app and private worker are deployed, and the user has verified real SMTP/2FA, uploads, previews, Vertex AI processing, search and administrator bootstrap. See [GCP_SETUP.md](GCP_SETUP.md) for the reproducible provision/deploy/pause instructions and Stage C for the main-branch Cloud Build pipeline. `cloudbuild.yaml` builds and tests both runtime images before publishing revision-tagged images and updating the existing services; the cloud trigger and its first successful build still require verification. Database migrations remain a separate controlled job. Local setup below remains independent of the hosted database.
 
 The local stack continues to use `ENV_MODE=local`; it does not require Cloud Storage, Pub/Sub, Cloud SQL or Cloud Run. In `ENV_MODE=gcp`, the PHP app obtains short-lived access and ID tokens from the attached Cloud Run service identity. It stores originals with immutable object keys `uploads/<asset-id>` and uses authorized reads for downloads and previews. The public web app still checks the signed-in asset owner before serving any file. The private bucket must not allow public access.
 

@@ -124,6 +124,44 @@ The public IP is for the authenticated Cloud SQL connector; do not add public au
 
 Do not use the previous Compute Engine VM as the substitute for the required Cloud Run deployment. Do not create the Cloud SQL instance until the actual cost and grading period have been reviewed.
 
+## Stage C — main-branch CI/CD
+
+After both Cloud Run services have been deployed and the public `/health` endpoint returns `ok`, set up the checked-in `cloudbuild.yaml`. It builds app and worker images with the triggering commit's short SHA, runs offline PHP/Python tests, publishes both images, updates the existing private worker and public app, then checks the app's health endpoint. A failing build or offline test stops publication/deployment. The pipeline does not run database migrations, create cloud resources, change IAM or inject secrets; schedule future schema changes separately through the trusted migration job before releasing dependent code. A deployment/health failure after publication may leave one service updated; inspect revisions and roll back the affected service if necessary.
+
+Create a dedicated build identity with only the required access (run once in the authenticated PowerShell terminal):
+
+```powershell
+$BuildSA = "studiovault-build@$Project.iam.gserviceaccount.com"
+gcloud.cmd iam service-accounts create studiovault-build --display-name='StudioVault CI/CD build and release' --project=$Project
+gcloud.cmd artifacts repositories add-iam-policy-binding $Registry --location=$Region --project=$Project --member="serviceAccount:$BuildSA" --role=roles/artifactregistry.writer
+gcloud.cmd projects add-iam-policy-binding $Project --member="serviceAccount:$BuildSA" --role=roles/logging.logWriter --condition=None
+gcloud.cmd run services add-iam-policy-binding studiovault-app --region=$Region --project=$Project --member="serviceAccount:$BuildSA" --role=roles/run.developer
+gcloud.cmd run services add-iam-policy-binding studiovault-worker --region=$Region --project=$Project --member="serviceAccount:$BuildSA" --role=roles/run.developer
+gcloud.cmd iam service-accounts add-iam-policy-binding $AppSA --member="serviceAccount:$BuildSA" --role=roles/iam.serviceAccountUser --project=$Project
+gcloud.cmd iam service-accounts add-iam-policy-binding $WorkerSA --member="serviceAccount:$BuildSA" --role=roles/iam.serviceAccountUser --project=$Project
+```
+
+No owner/editor role, project-wide Cloud Run administrator role, Secret Manager accessor role or database password is required for the build identity. Deployment authority is sensitive because it can replace application code; restrict write access to the main branch to trusted maintainers. The build uses Cloud Logging to comply with the user-managed service account's logging requirements.
+
+Push the committed pipeline configuration to GitHub. In the Cloud Build console, connect the specific GitHub repository using the GitHub Cloud Build app (first-generation GitHub source, global trigger). Grant access to this repository only. Create a push-to-branch trigger called `studiovault-main`, with branch `^main$`, Cloud Build configuration file `/cloudbuild.yaml`, and service account `studiovault-build`. For a connected first-generation repository, the equivalent CLI is:
+
+```powershell
+$RepoOwner = Read-Host 'GitHub repository owner'
+$RepoName = Read-Host 'GitHub repository name'
+gcloud.cmd builds triggers create github --name=studiovault-main --region=global --project=$Project --repo-owner=$RepoOwner --repo-name=$RepoName --branch-pattern='^main$' --build-config=cloudbuild.yaml --service-account="projects/$Project/serviceAccounts/$BuildSA" --included-files='web/**,worker/**,cloudbuild.yaml'
+```
+
+The included-file filter saves credits by ignoring documentation-only commits; pushes/merges to main that change the app, worker or pipeline trigger builds. The Cloud Run services and Artifact Registry remain in `us-east1`; global denotes the first-generation trigger location, not the hosting location. Run the trigger manually once against `main` to prove the pipeline, then verify Cloud Build history, the new image tags/revisions and public health. Review build duration and billing. Avoid concurrent releases; wait for a build to finish before pushing another app/worker revision. A successful `/health` smoke test is not an end-to-end AI, SMTP or database test.
+
+```powershell
+gcloud.cmd builds triggers run studiovault-main --branch=main --region=global --project=$Project
+gcloud.cmd builds list --region=global --project=$Project --limit=5
+gcloud.cmd run services describe studiovault-app --region=$Region --project=$Project --format='yaml(status.latestReadyRevisionName,status.traffic)'
+gcloud.cmd run services describe studiovault-worker --region=$Region --project=$Project --format='yaml(status.latestReadyRevisionName,status.traffic)'
+```
+
+Before intentionally pausing the deployment, disable this trigger in the Cloud Build console (or avoid main-branch releases while paused); re-enable it after resuming. Do not trigger builds or change runtime scaling during the grading period unless correcting a verified issue.
+
 ## Pause between development and grading
 
 Once deployed, keep Cloud Run in request-based billing, with minimum instances zero and bounded maximum instances. When the site is intentionally offline for a longer period, use manual scaling zero to disable the public app, wait for all accepted uploads and active worker requests to finish, then disable the worker and stop Cloud SQL. Do not pause with queued or processing jobs; Pub/Sub deliveries have a finite retention period and can otherwise repeatedly retry or expire. If you have outstanding jobs, finish or reconcile them first. Do not add traffic tags that would leave revisions active.

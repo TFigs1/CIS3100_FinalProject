@@ -109,3 +109,5 @@ The preceding audit is historical. Both Cloud Run services, Cloud SQL with pgvec
 - **P1 — external health endpoint:** retain `/healthz` for Compose and add `/health` for Cloud Run checks.
 - **P1 — branding:** design an original StudioVault safe/vault icon containing creative studio/art imagery; use one cohesive mark to replace the `[SV]` header placeholder and provide a favicon. Defer artwork until functional work is complete.
 - **P1 — optional audio format expansion and responsive UI polish.** Keep current MIME support unchanged until after functional verification.
+
+**Follow-up:** User confirmed the deployed cross-modal ranking correction and the external `/health` response. `cloudbuild.yaml` now defines revision-tagged app/worker builds, offline PHP/Python checks, Artifact Registry pushes, in-place Cloud Run service updates, and a public health smoke test. Configure the dedicated scoped build identity and main-branch trigger using Stage C in GCP_SETUP.md; live CI/CD execution remains pending. Remaining acceptance evidence: two-account RBAC/owner isolation, failure recovery, pause/resume, and grading documentation; logo/favicon remains deferred.
