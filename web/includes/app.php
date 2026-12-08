@@ -8,6 +8,7 @@ if (PHP_SAPI !== 'cli') {
 }
 require_once __DIR__.'/session_store.php';
 require_once __DIR__.'/rate_limit.php';
+require_once __DIR__.'/showcase.php';
 function field(string $key): string { return is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : ''; }
 if (PHP_SAPI !== 'cli') {
     set_exception_handler(function (Throwable $error): void {
@@ -43,7 +44,8 @@ function currentUser(): array {
         if (in_array($destination, ['admin.php', 'adminRegister.php'], true)) { $_SESSION['after_login'] = $destination; }
         redirect('login.php');
     }
-    $stmt = $pdo->prepare('SELECT userID, FirstName, LastName, Email, EmailVerified, TotpSecret, Role, AdminRequested FROM users WHERE userID = ?');
+    $preference = showcaseEnabled() ? ', studio_preference' : '';
+    $stmt = $pdo->prepare('SELECT userID, FirstName, LastName, Email, EmailVerified, TotpSecret, Role, AdminRequested'.$preference.' FROM users WHERE userID = ?');
     $stmt->execute([$_SESSION['userid']]);
     $user = $stmt->fetch();
     if (!$user || !$user['emailverified'] || !$user['totpsecret']) { unset($_SESSION['userid']); redirect('login.php'); }

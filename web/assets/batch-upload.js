@@ -48,6 +48,14 @@
             if (!response.ok || !result.ok) throw new Error(result.message || 'Upload rejected.');
             succeeded++; state.textContent = 'Queued for processing'; state.className = 'batch-pending';
             state.dataset.liveId = result.id; state.dataset.liveState = 'queued'; state.setAttribute('data-batch-state','');
+            if (result.showcase_url) {
+              const link = document.createElement('a');
+              link.className = 'work-link';
+              link.href = result.showcase_url;
+              link.textContent = 'Prepare Showcase listing';
+              link.setAttribute('aria-label', `Prepare Showcase listing for ${file.name}`);
+              state.after(link);
+            }
           } catch (error) { state.textContent = `Failed: ${error.message || 'Upload failed.'}`; state.className = 'batch-failed'; }
         }
       } finally {

@@ -1,5 +1,18 @@
 <?php
 require_once __DIR__.'/app.php';
+
+function showcaseUploadOption(): void {
+    if (!showcaseEnabled()) { return; }
+    echo '<label class="form-check-label"><input class="form-check-input me-2" type="checkbox" name="prepare_showcase" value="yes">Prepare Showcase listings for these images</label>';
+}
+
+function showcaseProjectFields(array $listing = []): void {
+    ?>
+    <div class="mb-3"><label class="form-label" for="public-title">Public title</label><input class="form-control" id="public-title" name="public_title" maxlength="120" value="<?= escape($listing['title'] ?? '') ?>"></div>
+    <div class="mb-3"><label class="form-label" for="public-description">Public description</label><textarea class="form-control" id="public-description" name="public_description" rows="3" maxlength="500"><?= escape($listing['description'] ?? '') ?></textarea></div>
+    <label class="form-check-label mb-3"><input class="form-check-input me-2" type="checkbox" name="project_public" value="yes">Share this project’s public title, description, and published works in Showcase</label>
+    <?php
+}
 function workspaceIcon(string $name): string {
     $paths=match($name){
         'dashboard'=>'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -17,6 +30,9 @@ function workspaceIcon(string $name): string {
 }
 function workspaceStart(array $viewer,string $title,string $description,string $active): void {
     $items=['dashboard'=>'Gallery','assets'=>'Asset library','search'=>'Smart search','projects'=>'Projects','profile'=>'My account'];
+    if (showcaseEnabled() && ($viewer['studio_preference'] ?? '') === 'buyer') {
+        $items = ['showcase'=>'Public Showcase'] + $items;
+    }
     $adminPage=$viewer['role']==='admin'?'admin.php':'adminRegister.php';
     $adminLabel=($viewer['role']==='admin'?'Administration':'Admin access').($viewer['adminrequested']&&$viewer['role']!=='admin'?' · Pending':'');
 ?>
@@ -25,6 +41,7 @@ function workspaceStart(array $viewer,string $title,string $description,string $
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous"><link rel="stylesheet" href="assets/app.css?v=20261128-3"><link rel="stylesheet" href="assets/studio.css?v=20261128-7"><link rel="stylesheet" href="assets/workspace-polish.css?v=1"></head><body class="studio-body">
 <a class="skip-link" href="#main-content">Skip to content</a><div class="studio-shell"><aside class="studio-sidebar"><div class="studio-sidebar-head"><a class="studio-brand" href="dashboard.php" aria-label="StudioVault gallery" title="StudioVault gallery"><img class="brand-symbol" src="assets/studiovault-mark.svg?v=1" width="42" height="42" alt="" aria-hidden="true"><span class="brand-text">StudioVault <small>CREATIVE WORKSPACE</small></span></a><button class="sidebar-toggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="studio-navigation" title="Collapse sidebar" hidden><?= workspaceIcon('toggle') ?><span class="toggle-label">Collapse sidebar</span></button></div><nav aria-label="Main navigation" class="studio-nav" id="studio-navigation"><p class="nav-label">Workspace</p>
 <?php foreach($items as $page=>$label): ?><a href="<?= $page ?>.php" aria-label="<?= escape($label) ?>" title="<?= escape($label) ?>" <?= $active===$page?'aria-current="page"':'' ?>><?= workspaceIcon($page) ?><span class="nav-text"><?= escape($label) ?></span></a><?php endforeach; ?>
+<?php if (showcaseEnabled()): ?><a href="showcase_manage.php" aria-label="My Showcase" title="My Showcase"><?= workspaceIcon('assets') ?><span class="nav-text">My Showcase</span></a><?php if (!isset($items['showcase'])): ?><a href="showcase.php" aria-label="Public Showcase" title="Public Showcase"><?= workspaceIcon('dashboard') ?><span class="nav-text">Public Showcase</span></a><?php endif; ?><?php endif; ?>
 <p class="nav-label">Account</p><a href="<?= $adminPage ?>" aria-label="<?= escape($adminLabel) ?>" title="<?= escape($adminLabel) ?>" <?= $active==='admin'?'aria-current="page"':'' ?>><?= workspaceIcon('admin') ?><span class="nav-text"><?= escape($adminLabel) ?></span></a><a href="logout.php" aria-label="Sign out" title="Sign out"><?= workspaceIcon('logout') ?><span class="nav-text">Sign out</span></a></nav><div class="sidebar-identity" title="<?= escape($viewer['firstname'].' '.$viewer['lastname'].' · '.ucfirst($viewer['role'])) ?>"><span class="avatar"><?= escape(strtoupper(substr($viewer['firstname'],0,1).substr($viewer['lastname'],0,1))) ?></span><div class="identity-text"><strong><?= escape($viewer['firstname'].' '.$viewer['lastname']) ?></strong><small><?= escape(ucfirst($viewer['role'])) ?> · 2FA enabled</small></div></div></aside>
 <main id="main-content" class="studio-main"><header class="studio-heading"><p class="eyebrow">Your creative studio</p><h1><?= escape($title) ?></h1><p><?= escape($description) ?></p></header>
 <?php
@@ -59,5 +76,5 @@ function assetTable(array $assets): void {
 ?>
 <?php $active=count(array_filter($assets,fn($a)=>in_array($a['status'],['queued','processing'],true))); ?>
 <?php if($active):?><p class="live-note" role="status"><span class="state-spinner" aria-hidden="true"></span> <?= $active ?> <?= $active===1?'asset is':'assets are' ?> awaiting completion. Results update automatically.</p><?php endif;?>
-<div class="asset-table-scroll" tabindex="0" role="region" aria-label="Asset table; scroll horizontally if needed"><table class="studio-table"><thead><tr><th>Asset</th><th>Project</th><th>Status</th><th>Summary</th></tr></thead><tbody><?php foreach($assets as $asset): $meta=json_decode($asset['metadata'],true)??[];$pages=assetPageCount($meta);$summary=$asset['status']==='queued'?'Waiting for the worker to start.':($asset['status']==='processing'?'Analyzing or verifying this file.':($asset['error_message']??($meta['summary']??'No summary available.'))); ?><tr <?= liveAssetAttributes($asset) ?>><td><div class="asset-cell"><a class="preview-link" href="asset.php?id=<?= escape($asset['id']) ?>" aria-label="Open <?= escape($asset['original_name']) ?>"><?php assetPreview($asset,$meta);?></a><div class="asset-cell-info"><a class="asset-name" href="asset.php?id=<?= escape($asset['id']) ?>"><?= escape($asset['original_name']) ?></a><small class="subtext"><?= escape($asset['mime_type']) ?> · <?= number_format($asset['size_bytes']/1024,1) ?> KB<?= $pages!==null?' · '.$pages.' '.($pages===1?'page':'pages'):'' ?></small></div></div></td><td><?= escape($asset['project_name']??'Unassigned') ?></td><td><?= stateBadge($asset['status']) ?></td><td><div class="asset-summary"><?= escape($summary) ?></div></td></tr><?php endforeach; ?></tbody></table></div></div>
+<div class="asset-table-scroll" tabindex="0" role="region" aria-label="Asset table; scroll horizontally if needed"><table class="studio-table"><thead><tr><th>Asset</th><th>Project</th><th>Status</th><th>Summary</th></tr></thead><tbody><?php foreach($assets as $asset): $meta=json_decode($asset['metadata'],true)??[];$pages=assetPageCount($meta);$summary=$asset['status']==='queued'?'Waiting for the worker to start.':($asset['status']==='processing'?'Analyzing or verifying this file.':($asset['error_message']??($meta['summary']??'No summary available.'))); ?><tr <?= liveAssetAttributes($asset) ?>><td><div class="asset-cell"><a class="preview-link" href="asset.php?id=<?= escape($asset['id']) ?>" aria-label="Open <?= escape($asset['original_name']) ?>"><?php assetPreview($asset,$meta);?></a><div class="asset-cell-info"><a class="asset-name" href="asset.php?id=<?= escape($asset['id']) ?>"><?= escape($asset['original_name']) ?></a><small class="subtext"><?= escape($asset['mime_type']) ?> · <?= number_format($asset['size_bytes']/1024,1) ?> KB<?= $pages!==null?' · '.$pages.' '.($pages===1?'page':'pages'):'' ?></small><?php if (showcaseEnabled() && showcaseImageType($asset['mime_type'])): ?><small><a class="work-link" href="<?= escape(showcaseAssetUrl($asset['id'])) ?>">Showcase visibility</a></small><?php endif; ?></div></div></td><td><?= escape($asset['project_name']??'Unassigned') ?></td><td><?= stateBadge($asset['status']) ?></td><td><div class="asset-summary"><?= escape($summary) ?></div></td></tr><?php endforeach; ?></tbody></table></div></div>
 <?php }

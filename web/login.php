@@ -61,5 +61,6 @@ notice($message);
 </form>
 <div class="auth-secondary text-center"><p class="small mb-2">New to StudioVault? <a href="register.php">Create an account</a></p><p class="small mb-0"><a href="verify_email.php">Verify email or resend a code</a></p></div>
 <nav class="auth-footer-links mt-3" aria-label="Administrator access"><a href="admin.php">Administration</a><a href="adminRegister.php">Request administrator access</a></nav>
+<?php if (getenv('STUDIO_SHOWCASE') === '1'): ?><p class="small text-center mt-3"><a href="showcase.php">Browse the public StudioVault Showcase</a></p><?php endif; ?>
 <?php pageEnd(); ?>
 

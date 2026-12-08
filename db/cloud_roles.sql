@@ -28,6 +28,8 @@ GRANT SELECT,INSERT,UPDATE ON users,projects,assets TO studio_app;
 GRANT SELECT,INSERT,UPDATE,DELETE ON studio_sessions,studio_rate_limits TO studio_app;
 GRANT USAGE,SELECT ON SEQUENCE users_userid_seq,projects_id_seq TO studio_app;
 GRANT SELECT,UPDATE ON assets TO studio_worker;
+-- Showcase tables are created by migration 004 before role grants run.
+GRANT SELECT,INSERT,UPDATE ON showcase_listings,showcase_inquiries,showcase_projects TO studio_app;
 COMMIT;
 
 SELECT grantee,table_name,privilege_type FROM information_schema.role_table_grants

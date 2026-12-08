@@ -1,9 +1,12 @@
 <?php
 require 'db.php';
 require 'mailer.php';
+require_once __DIR__.'/includes/showcase_view.php';
 
 $message = "";
 $first = $last = $email = "";
+$preference = 'artist';
+$selectPreference = showcaseEnabled();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !validCsrf()) {
     $message = '<p class="alert alert-danger" role="alert">Your form expired. Please try again.</p>';
@@ -15,8 +18,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !validCsrf()) {
     $last = trim(is_string($_POST['lastname'] ?? null) ? $_POST['lastname'] : '');
     $email = trim(is_string($_POST['email'] ?? null) ? $_POST['email'] : '');
     $pass = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+    $preference = $selectPreference ? showcasePreference(field('studio_preference') ?: 'artist') : 'artist';
 
     if (
+        $preference !== null &&
         !empty($first) &&
         !empty($last) &&
         !empty($email) &&
@@ -58,6 +63,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !validCsrf()) {
                 );
 
                 // Create account as unverified
+                $preferenceColumn = $selectPreference ? ', studio_preference' : '';
+                $preferenceValue = $selectPreference ? ', ?' : '';
                 $insert = $pdo->prepare(
                     "INSERT INTO users
                     (
@@ -69,18 +76,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !validCsrf()) {
                         EmailVerified,
                         EmailVerificationToken,
                         EmailVerificationExpiresAt,
-                        RegDatetime
+                        RegDatetime{$preferenceColumn}
                     )
-                    VALUES (?, ?, ?, ?, 0, 0, ?, (NOW() + make_interval(mins => 30)), NOW())"
+                    VALUES (?, ?, ?, ?, 0, 0, ?, (NOW() + make_interval(mins => 30)), NOW(){$preferenceValue})"
                 );
 
-                $insert->execute([
+                $params = [
                     $first,
                     $last,
                     $email,
                     $hashedPass,
                     $verificationToken
-                ]);
+                ];
+                if ($selectPreference) { $params[] = $preference; }
+                $insert->execute($params);
 
                 $emailSubject = "Verify Your StudioVault Account";
                 $emailContent = "<h2>Welcome, {$safeFirst}!</h2><p>Enter the following code on the StudioVault email verification page within 30 minutes:</p><p><strong>{$verificationToken}</strong></p><p>If you did not create this account, ignore this email.</p>";
@@ -149,6 +158,7 @@ echo $message;
   <div class="mb-3"><label for="email" class="form-label">Email address</label><input type="email" class="form-control" id="email" name="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="255" aria-describedby="email-help" value="<?= escape($email) ?>" required><div id="email-help" class="form-text">We'll send your verification code here.</div></div>
   <div class="mb-4"><label for="password" class="form-label">Password</label><div class="input-group"><input type="password" class="form-control" id="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" aria-describedby="password-help" required><button type="button" class="btn btn-outline-secondary password-toggle" aria-controls="password" aria-label="Show password" aria-pressed="false" data-toggle-password hidden>Show</button></div><div id="password-help" class="form-text">Use 12–72 characters.</div></div>
   <div class="verification-note mb-4 small"><strong class="d-block mb-1">Secure account setup</strong>Verify your email, then sign in and set up your authenticator to activate your workspace.</div>
+  <?php if ($selectPreference) { showcasePreferenceField($preference ?? 'artist'); } ?>
   <button type="submit" class="btn btn-primary w-100 py-3">Create account</button>
 </form>
 <div class="auth-secondary text-center"><p class="small mb-2">Already have an account? <a href="login.php">Sign in</a></p><p class="small mb-0"><a href="verify_email.php">Enter your email verification code</a></p></div>

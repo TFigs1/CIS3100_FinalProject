@@ -6,7 +6,8 @@ if (!isset($_SESSION['2fa_pending_userID']) || time() - ($_SESSION['2fa_started'
     header('Location: login.php');
     exit;
 }
-$stmt = $pdo->prepare('SELECT userID, Email, FirstName, EmailVerified, TotpSecret, AuthVersion FROM users WHERE userID = ?');
+$preference = showcaseEnabled() ? ', studio_preference' : '';
+$stmt = $pdo->prepare('SELECT userID, Email, FirstName, EmailVerified, TotpSecret, AuthVersion'.$preference.' FROM users WHERE userID = ?');
 $stmt->execute([$_SESSION['2fa_pending_userID']]);
 $totpUser = $stmt->fetch();
 if (!$totpUser || !$totpUser['emailverified'] || (int)$totpUser['authversion'] !== (int)($_SESSION['2fa_auth_version'] ?? 0)) {
@@ -27,8 +28,8 @@ function totpComplete(): void {
     global $pdo, $totpUser;
     $stmt = $pdo->prepare('UPDATE users SET LoginDatetime = NOW(), Status = 1, TwoFactorPin = NULL, TwoFactorCreatedAt = NULL WHERE userID = ?');
     $stmt->execute([$totpUser['userid']]);
-    $destination = $_SESSION['after_login'] ?? 'dashboard.php';
-    if (!in_array($destination, ['admin.php', 'adminRegister.php'], true)) { $destination = 'dashboard.php'; }
+    $destination = $_SESSION['after_login'] ?? '';
+    if (!in_array($destination, ['admin.php', 'adminRegister.php'], true)) { $destination = showcaseHome($totpUser); }
     session_regenerate_id(true);
     $_SESSION = ['userid' => $totpUser['userid'], 'firstname' => $totpUser['firstname'], 'auth_version' => (int)$totpUser['authversion']];
     header('Location: ' . $destination);

@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION = [];
         $params = session_get_cookie_params();
         setcookie(session_name(), '', ['expires' => time() - 3600, 'path' => $params['path'], 'secure' => $params['secure'], 'httponly' => true, 'samesite' => 'Lax']);
-        session_destroy(); redirect('login.php');
+        session_destroy(); redirect(showcaseEnabled() ? 'index.php' : 'login.php');
     }
 }
 pageStart('Sign out', 'YOUR SESSION', 'Ready to sign out?', 'Confirm below to end this session. You can sign in again whenever you are ready.');

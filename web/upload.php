@@ -1,8 +1,8 @@
 <?php
-require __DIR__.'/db.php';require __DIR__.'/includes/cloud.php'; $viewer=currentUser();
-function finish(string $message,bool $ok=false,?string $id=null): never {
-    if(str_contains($_SERVER['HTTP_ACCEPT']??'','application/json')){header('Content-Type: application/json');http_response_code($ok?201:400);echo json_encode(['ok'=>$ok,'message'=>$message,'id'=>$id]);exit;}
-    $_SESSION['studio_message']=$message; redirect('assets.php');
+require __DIR__.'/db.php';require __DIR__.'/includes/cloud.php';require_once __DIR__.'/includes/showcase.php'; $viewer=currentUser();
+function finish(string $message,bool $ok=false,?string $id=null,?string $showcaseUrl=null): never {
+    if(str_contains($_SERVER['HTTP_ACCEPT']??'','application/json')){header('Content-Type: application/json');http_response_code($ok?201:400);echo json_encode(['ok'=>$ok,'message'=>$message,'id'=>$id,'showcase_url'=>$showcaseUrl]);exit;}
+    $_SESSION['studio_message']=$message; redirect($showcaseUrl??'assets.php');
 }
 if($_SERVER['REQUEST_METHOD']!=='POST'||!validCsrf()){finish('Invalid upload request.');}
 if(!rateAllowed('upload',20,60)){finish('Too many uploads. Please wait a minute before trying again.');}
@@ -34,4 +34,7 @@ if(cloudMode()){
         error_log('Cloud storage upload could not be confirmed');finish('Storage upload could not be confirmed. Check the asset status before retrying.');
     }
 }
-finish('Asset uploaded and queued for background processing.',true,$id);
+$showcaseUrl = showcaseEnabled() && showcaseImageType($mime) && field('prepare_showcase') === 'yes'
+    ? showcaseAssetUrl($id)
+    : null;
+finish('Asset uploaded and queued for background processing.',true,$id,$showcaseUrl);

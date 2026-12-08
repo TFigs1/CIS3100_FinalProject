@@ -162,6 +162,25 @@ gcloud.cmd run services describe studiovault-worker --region=$Region --project=$
 
 Before intentionally pausing the deployment, disable this trigger in the Cloud Build console (or avoid main-branch releases while paused); re-enable it after resuming. Do not trigger builds or change runtime scaling during the grading period unless correcting a verified issue.
 
+### Release and enable Public Showcase
+
+A push to `main` builds and deploys the Showcase code with the existing Cloud Run configuration. Showcase defaults to disabled. Keep `STUDIO_SHOWCASE` unset or at `0` until the application revision and migration are ready.
+
+1. Verify the main-branch build succeeded and the new revision is serving traffic.
+2. Build and push the migrator image from that same commit using the database image commands above. Update the existing `studiovault-migrate` job to that image, then execute it and verify success. The job applies `004_public_showcase.sql` and grants the web application access to the Showcase tables. Cloud Build leaves this job and the database alone.
+3. Set `STUDIO_SHOWCASE=1` on the public app service. From a signed-out browser, verify the home page opens Showcase. Then check sign-in, publish and unpublish with a test image, project visibility, and a commission inquiry between two test accounts.
+
+```powershell
+$MigratorImage = "${ImageBase}/migrator:${Tag}"
+gcloud.cmd run jobs update studiovault-migrate --image=$MigratorImage --region=$Region --project=$Project
+if ($LASTEXITCODE -ne 0) { throw 'Migration job update failed.' }
+gcloud.cmd run jobs execute studiovault-migrate --region=$Region --project=$Project --wait
+if ($LASTEXITCODE -ne 0) { throw 'Showcase migration failed.' }
+gcloud.cmd run services update studiovault-app --update-env-vars=STUDIO_SHOWCASE=1 --region=$Region --project=$Project
+```
+
+To disable Showcase after activation, set `STUDIO_SHOWCASE=0` using the same service update command. The migration, listings, and inquiries remain in the database for a later re-enable.
+
 ## Pause between development and grading
 
 Once deployed, keep Cloud Run in request-based billing, with minimum instances zero and bounded maximum instances. When the site is intentionally offline for a longer period, use manual scaling zero to disable the public app, wait for all accepted uploads and active worker requests to finish, then disable the worker and stop Cloud SQL. Do not pause with queued or processing jobs; Pub/Sub deliveries have a finite retention period and can otherwise repeatedly retry or expire. If you have outstanding jobs, finish or reconcile them first. Do not add traffic tags that would leave revisions active.

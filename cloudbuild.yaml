@@ -28,6 +28,7 @@ steps:
         find /app/public -name '*.php' -print0 | xargs -0 -n1 php -l
         php /app/public/includes/search_relevance_test.php
         php /app/public/includes/cloud_helper_test.php
+        php /app/public/includes/showcase_test.php
 
   - id: test-worker
     name: gcr.io/cloud-builders/docker

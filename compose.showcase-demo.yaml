@@ -1,0 +1,48 @@
+# Isolated loopback-only demo. Contains disposable local credentials, no cloud config.
+name: studiovault-showcase-demo
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    pull_policy: never
+    environment:
+      POSTGRES_DB: studio_demo
+      POSTGRES_USER: studio_demo
+      POSTGRES_PASSWORD: isolated-demo-not-for-production
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/migrations/004_public_showcase.sql:/docker-entrypoint-initdb.d/04-showcase.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U studio_demo -d studio_demo"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  web:
+    image: studiovault-app-processor:latest
+    pull_policy: never
+    ports:
+      - "127.0.0.1:18081:8080"
+    environment:
+      STUDIO_SHOWCASE: "1"
+      ENV_MODE: local
+      AI_PROVIDER: metadata
+      SESSION_BACKEND: database
+      RATE_LIMIT_BACKEND: database
+      DB_HOST: db
+      DB_NAME: studio_demo
+      DB_USER: studio_demo
+      DB_PASSWORD: isolated-demo-not-for-production
+      PREVIEW_DIR: /app/showcase-demo-previews
+      UPLOAD_DIR: /app/showcase-demo-uploads
+    volumes:
+      - ./web:/app/public:ro
+      - ./web/nginx.conf:/etc/nginx/studio.conf:ro
+      - ./web/pool.conf:/usr/local/etc/php-fpm.d/zzz-studio.conf:ro
+      - ./web/php.ini:/usr/local/etc/php/conf.d/studio.ini:ro
+    tmpfs:
+      - /app/showcase-demo-previews:uid=10001,gid=10001,mode=0750
+      - /app/showcase-demo-uploads:uid=10001,gid=10001,mode=0750
+    depends_on:
+      db:
+        condition: service_healthy
